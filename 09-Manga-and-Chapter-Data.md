@@ -67,21 +67,23 @@ Create an instance with `SChapter.create()`.
 
 ## Updating Manga Details
 
-Call `MihonKit.getMangaUpdate` to refresh metadata, chapter lists, or both:
+Call `MihonKit.getMangaUpdateResult` (or `getMangaUpdate`) to refresh metadata, chapter lists, or both:
 
 ```kotlin
-val update: SMangaUpdate = MihonKit.getMangaUpdate(
+val result: SourceResult<SMangaUpdate> = MihonKit.getMangaUpdateResult(
     sourceId = sourceId,
     manga = manga,
     chapters = existingChapters,
     fetchDetails = true,
     fetchChapters = true,
+    normalizeMetadata = true,   // optional: trims strings & cleans genres
+    deduplicateChapters = true, // optional: deduplicates by url & sorts
 )
-val updatedManga = update.manga
-val updatedChapters = update.chapters
+if (result is SourceResult.Success) {
+    val updatedManga = result.data.manga
+    val updatedChapters = result.data.chapters
+}
 ```
-
-For smart library update scheduling, use `MihonKit.calculateFetchInterval(chapters, currentFetchInterval, lastFetchTimestamp)` and `MihonKit.matchesUpdateFilters(query, fetchIntervalDays, nextFetchTimestamp)`.
 
 ---
 
