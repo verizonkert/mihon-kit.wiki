@@ -135,4 +135,11 @@ val loaded = MihonKit.loadExtensionApk(
 | **Taison** | Manga | Android | Legacy open-source Android manga reader forked from Mihon |
 | **Tsuki** | Manga, Light Novel | Android | Android Manga and Light Novel reader with auto parser detection |
 | **Tsumiru** | Manga | Android, macOS, Linux+ | Manga and webtoon reader for Suwayomi server |
+| **Tsundoku** | Light Novel, Manga | Android | Free and open-source novel and manga reader for Android |
 | **Yokai** | Manga | Android | Maintained Tachiyomi J2K / Mihon-compatible fork ([null2264/yokai](https://github.com/null2264/yokai)) |
+| **Yomihon** | Manga | Android | Mihon fork with built-in OCR (text recognition) |
+| **Zangetsu** | Anime, Manga, Light Novel, Multi | Android | Modern, open-source streaming and reading app for Android |
+| **chimahon** | Manga, Light Novel, Anime | Android | Mihon-focused immersion fork with Manga, Novel, and Anime support |
+| **hayai** | Manga, Light Novel | Android | Fork of Yōkai with features from the Tachiyomi ecosystem and novel support |
+| **hyoukan** | Manga | Android | Free and open-source manga reader for Android |
+| **taihon** | Manga | Android | Fork of Mihon focused on speed and customizability |
