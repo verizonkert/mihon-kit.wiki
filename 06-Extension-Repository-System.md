@@ -49,6 +49,11 @@ When `addRepo` runs, `fetchRepoDetails` tries `$baseUrl/repo.json` and then `$ba
 
 ## Repository Index Formats
 
+Extension repositories typically publish:
+- **`repo.json`** (or `meta/repo.json`): Repository metadata and `signingKeyFingerprint`.
+- **`index.min.json`** (or `index.json`): Minified JSON catalog parsed by `ExtensionRepoService.fetchRepoCatalog`.
+- **`index.pb`**: Binary Protocol Buffers catalog used by Mihon v0.20.1+. `ExtensionRepoService.normalizeRepoUrl` accepts URLs ending in `/index.pb` and resolves the base URL so `fetchRepoCatalog` can query `index.min.json` / `index.json`.
+
 ### `repo.json` Example
 ```json
 {
