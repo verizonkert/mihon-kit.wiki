@@ -1,6 +1,6 @@
 ## Popular Manga Browsing
 
-Use `MihonKit.getPopularManga(sourceId, page)` for popular/trending titles, or call `source.getLatestUpdates(page)` directly if `source.supportsLatest` is `true`:
+Use `MihonKit.getPopularMangaResult(sourceId, page)` (or `getPopularManga`) for popular titles, and `getLatestUpdatesResult(sourceId, page)` if `getSourceCapabilities(sourceId)?.supportsLatest == true`:
 
 ```kotlin
 val popular = MihonKit.getPopularManga(sourceId, page = 1)
@@ -11,10 +11,8 @@ val hasMore = popular.hasNextPage
 
 ## Search Implementation
 
-Use `MihonKit.searchManga(sourceId, page, query, filters)` to search by keyword, by filters, or both:
-
 ```kotlin
-val results = MihonKit.searchManga(
+val result = MihonKit.searchMangaResult(
     sourceId = sourceId,
     page = 1,
     query = "Solo Leveling",
@@ -34,66 +32,37 @@ Each `Source` defines its available filters by overriding `getFilterList(): Filt
 
 `eu.kanade.tachiyomi.source.model.Filter` is a sealed class with eight built-in filter types:
 
-| Filter Class | State Type (`T`) | UI Representation |
+| Filter Class | State Type (`T`) | Purpose |
 | :--- | :--- | :--- |
 | `Filter.Header` | `Any` (`0`) | Section header label |
-| `Filter.Separator` | `Any` (`0`) | Horizontal divider |
-| `Filter.Select<V>` | `Int` (selected index) | Dropdown menu (`values: Array<V>`) |
-| `Filter.Text` | `String` | Outlined text input field |
+| `Filter.Separator` | `Any` (`0`) | Visual divider |
+| `Filter.Select<V>` | `Int` (selected index) | Single-choice dropdown (`values: Array<V>`) |
+| `Filter.Text` | `String` | Text input field |
 | `Filter.CheckBox` | `Boolean` | Binary checkbox |
-| `Filter.TriState` | `Int` (`0` Ignore, `1` Include, `2` Exclude) | Three-state checkbox (`STATE_IGNORE`, `STATE_INCLUDE`, `STATE_EXCLUDE`) |
-| `Filter.Group<V>` | `List<V>` | Expandable accordion card containing nested filters |
-| `Filter.Sort` | `Sort.Selection?` (`index`, `ascending`) | Sort option list with ascending/descending toggle |
+| `Filter.TriState` | `Int` (`0` Ignore, `1` Include, `2` Exclude) | Three-state tag (`STATE_IGNORE`, `STATE_INCLUDE`, `STATE_EXCLUDE`) |
+| `Filter.Group<V>` | `List<V>` | Nested filter group |
+| `Filter.Sort` | `Sort.Selection?` (`index`, `ascending`) | Sort option and direction |
 
 ---
 
-## Dynamic Filter UI
+## Saving & Restoring Filter State (`FilterSerializer`)
 
-`MihonKit` provides `ExtensionFilterBottomSheet` (`mihon.kit.ui.ExtensionFilterBottomSheet`), a Material 3 `ModalBottomSheet` that automatically renders any `FilterList`:
+Because MihonKit is headless (no built-in UI), your app renders `source.getFilterList()` with its own UI and can persist user-selected filter states using `FilterSerializer`:
 
 ```kotlin
-@Composable
-fun BrowseScreen(sourceId: Long) {
-    val scope = rememberCoroutineScope()
-    val source = MihonKit.getSource(sourceId)
-    var filterList by remember(sourceId) {
-        mutableStateOf(source?.getFilterList() ?: FilterList())
-    }
-    var showFilters by remember { mutableStateOf(false) }
+// Save user's current filter selections to JSON
+val savedJson: String = MihonKit.serializeFilters(filterList)
 
-    if (showFilters) {
-        ExtensionFilterBottomSheet(
-            filters = filterList,
-            onDismissRequest = { showFilters = false },
-            onReset = {
-                filterList = source?.getFilterList() ?: FilterList()
-            },
-            onApply = { updatedFilters ->
-                filterList = updatedFilters
-                showFilters = false
-                scope.launch {
-                    val page = MihonKit.searchManga(
-                        sourceId = sourceId,
-                        page = 1,
-                        query = "",
-                        filters = updatedFilters,
-                    )
-                }
-            },
-        )
-    }
-}
+// Later, restore saved selections onto a fresh FilterList from the source
+val restoredFilters: FilterList = MihonKit.restoreFilters(
+    filters = source.getFilterList(),
+    serializedJson = savedJson,
+)
 ```
-
----
-
-## Applying Filters
-
-Because `Filter.state` is mutated in-place by `ExtensionFilterBottomSheet`, pass the `updatedFilters` received in `onApply` directly to `MihonKit.searchManga(sourceId, page = 1, query = currentQuery, filters = updatedFilters)`. To reset filters, call `source?.getFilterList()` to obtain a fresh instance with default states.
 
 ---
 
 ## Sorting and Pagination
 
-- **Sorting**: `Filter.Sort` stores `Filter.Sort.Selection(index: Int, ascending: Boolean)`. Clicking a sort option in `ExtensionFilterBottomSheet` toggles `ascending` or switches `index`.
-- **Pagination**: `MangasPage(mangas: List<SManga>, hasNextPage: Boolean)` indicates whether another page is available. Increment `page` (`1`, `2`, `3`, ...) while `hasNextPage` is `true`.
+- **Sorting**: `Filter.Sort` stores `Filter.Sort.Selection(index: Int, ascending: Boolean)`.
+- **Pagination**: `MangasPage(mangas: List<SManga>, hasNextPage: Boolean)` indicates whether another page is available (`page >= 1`).

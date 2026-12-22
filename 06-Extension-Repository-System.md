@@ -1,8 +1,6 @@
 ## Repository Architecture
 
-`ExtensionRepoService` (`mihon.kit.repo.ExtensionRepoService`) implements Mihon's online extension repository specification. It manages repository URLs in `SharedPreferences` (`"mihon_extension_repos"`), fetches repository metadata (`repo.json`), parses extension catalogs (`index.min.json` / `index.json`), and downloads extension APKs.
-
-Obtain the singleton service via:
+`ExtensionRepoService` (`mihon.kit.repo.ExtensionRepoService`) implements Mihon's online extension repository specification with URL validation, priority-ordered persistence, health diagnostics, update detection, and trusted SHA-256 fingerprint management:
 
 ```kotlin
 val repoService = MihonKit.getExtensionRepoService(context)
@@ -12,7 +10,7 @@ val repoService = MihonKit.getExtensionRepoService(context)
 
 ## Repository Configuration
 
-A saved repository is represented by `mihon.kit.model.ExtensionRepo`:
+`ExtensionRepo` (`mihon.kit.model.ExtensionRepo`):
 
 ```kotlin
 @Serializable
@@ -22,28 +20,36 @@ data class ExtensionRepo(
     val shortName: String? = null,
     val website: String? = null,
     val signingKeyFingerprint: String? = null,
+    val priority: Int = 0,
+    val enabled: Boolean = true,
+    val lastRefreshedAt: Long? = null,
 )
 ```
 
-`ExtensionRepoService.normalizeRepoUrl(rawUrl)` strips trailing slashes and known index/metadata suffixes (`/index.min.json`, `/index.json`, `/index.pb`, `/repo.json`, `/meta/repo.json`) so users can paste any repo URL variant.
+`validateRepoUrl(rawUrl)` ensures a valid `http`/`https` URL and strips `/index.pb`, `/index.min.json`, `/index.json`, `/repo.json`, and `/meta/repo.json`.
 
 ---
 
-## Adding Repositories
+## Adding, Prioritizing & Removing Repositories
 
 ```kotlin
-// Accepts base URL or direct links to repo.json / index.min.json
-val repo = repoService.addRepo("https://raw.githubusercontent.com/keiyoushi/extensions/repo")
-println("Added: ${repo.name} | Key: ${repo.signingKeyFingerprint}")
+// Add repository (optionally set priority and requireReachable = true)
+val repo = repoService.addRepo(
+    rawUrl = "https://raw.githubusercontent.com/keiyoushi/extensions/repo",
+    priority = 0,
+    requireReachable = true,
+)
 
-// List saved repositories
+// List saved repositories sorted by priority ascending (0, 1, 2...)
 val savedRepos: List<ExtensionRepo> = repoService.getSavedRepos()
 
-// Remove a repository
-repoService.removeRepo(repo.baseUrl)
-```
+// Update priority or enable/disable
+repoService.setRepoPriority(repo.baseUrl, priority = 1)
+repoService.setRepoEnabled(repo.baseUrl, enabled = true)
 
-When `addRepo` runs, `fetchRepoDetails` tries `$baseUrl/repo.json` and then `$baseUrl/meta/repo.json`. If neither exists, it falls back to using the last URL path segment as `name`.
+// Remove a repository
+val removed: Boolean = repoService.removeRepo(repo.baseUrl)
+```
 
 ---
 
@@ -52,7 +58,7 @@ When `addRepo` runs, `fetchRepoDetails` tries `$baseUrl/repo.json` and then `$ba
 Extension repositories typically publish:
 - **`repo.json`** (or `meta/repo.json`): Repository metadata and `signingKeyFingerprint`.
 - **`index.min.json`** (or `index.json`): Minified JSON catalog parsed by `ExtensionRepoService.fetchRepoCatalog`.
-- **`index.pb`**: Binary Protocol Buffers catalog used by Mihon v0.20.1+. `ExtensionRepoService.normalizeRepoUrl` accepts URLs ending in `/index.pb` and resolves the base URL so `fetchRepoCatalog` can query `index.min.json` / `index.json`.
+- **`index.pb`**: Binary Protocol Buffers catalog used by Mihon v0.20.1+. `validateRepoUrl` / `normalizeRepoUrl` accepts URLs ending in `/index.pb` and resolves the base URL.
 
 ### `repo.json` Example
 ```json
@@ -89,24 +95,28 @@ Extension repositories typically publish:
 ]
 ```
 
-Each entry deserializes into `AvailableExtension`, which provides computed properties:
-- `isNsfw`: `nsfw == 1`
-- `apkUrl`: returns `apk` if it starts with `http://` or `https://`, otherwise `"$repoBaseUrl/apk/$apk"`
-- `iconUrl`: `"$repoBaseUrl/icon/$pkg.png"`
+Each `AvailableExtension` provides `isNsfw`, `apkUrl`, `iconUrl`, and `repoSigningKeyFingerprint`.
 
 ---
 
-## Fetching Available Extensions
+## Fetching, Health Checks & Update Detection
 
 ```kotlin
-// Query a single repository
-val repoItems: List<AvailableExtension> = repoService.fetchRepoCatalog(repo)
+// Refresh all enabled repos with per-repo health/error reports
+val refresh: RepoCatalogRefreshResult = repoService.refreshAllRepos()
+refresh.repoResults.forEach { r ->
+    println("${r.repo.name}: ${r.status} (${r.extensionCount} extensions)")
+}
 
-// Query ALL saved repositories (deduplicated by pkg, keeping highest version code)
-val allAvailable: List<AvailableExtension> = repoService.fetchAllAvailableExtensions()
+// Duplicate resolution: highest AvailableExtension.code wins; ties break by repo priority
+val allAvailable: List<AvailableExtension> = refresh.extensions
+
+// Check single repo health (HEALTHY, UNREACHABLE, INVALID_RESPONSE, PARSE_ERROR)
+val health = repoService.checkRepoHealth(repo)
+
+// Detect updates for currently loaded extensions
+val updates: List<ExtensionUpdateInfo> = repoService.findAvailableUpdates()
 ```
-
-`fetchRepoCatalog` tries `$baseUrl/index.min.json` first and falls back to `$baseUrl/index.json`.
 
 ---
 
@@ -115,41 +125,45 @@ val allAvailable: List<AvailableExtension> = repoService.fetchAllAvailableExtens
 ```kotlin
 val apkFile: File = repoService.downloadExtensionApk(
     extension = allAvailable.first(),
-    destinationDir = File(context.cacheDir, "extension_apks"), // default
+    destinationDir = File(context.cacheDir, "extension_apks"),
 )
 ```
 
 ---
 
-## Repository Signing Keys
+## Repository Signing Keys & Trust Management
 
-Each `ExtensionRepo` can declare a `signingKeyFingerprint` (lowercase hex-encoded SHA-256 certificate fingerprint) in `repo.json`. This allows your app to verify that downloaded APKs were signed by the repository maintainer and have not been tampered with.
+Manage trusted SHA-256 fingerprints with `ExtensionRepoService`:
+
+```kotlin
+repoService.trustFingerprint(fingerprint)
+repoService.revokeFingerprint(fingerprint)
+val isTrusted = repoService.isFingerprintTrusted(fingerprint)
+repoService.updateRepoSigningFingerprint(repo.baseUrl, newFingerprint)
+```
 
 ---
 
 ## APK Signature Verification
 
-Use `MihonKit.verifyApkSignature` (backed by `ExtensionSecurityValidator`) before loading or installing an APK:
+Use `MihonKit.verifyApkSignature` before loading or installing an APK:
 
 ```kotlin
 val result = MihonKit.verifyApkSignature(
     context = context,
     apkFile = apkFile,
-    expectedFingerprint = repo.signingKeyFingerprint,
+    expectedFingerprint = availableExt.repoSigningKeyFingerprint,
 )
 
 when (result) {
     is SignatureVerificationResult.Trusted -> {
-        // Safe to load or install; result.fingerprint is the matched SHA-256 hex string
-        val ext = MihonKit.loadExtensionApk(context, apkFile, repo.signingKeyFingerprint)
+        val ext = MihonKit.loadExtensionApk(context, apkFile, result.fingerprint)
     }
     is SignatureVerificationResult.Mismatch -> {
-        // WARNING: Actual certificate does not match repo.signingKeyFingerprint
+        // Certificate does not match expected fingerprint
     }
     is SignatureVerificationResult.Error -> {
-        // Corrupted APK or no signing certificates found
+        // Corrupted APK or missing certificates
     }
 }
 ```
-
-You can also inspect an already-installed package's fingerprint with `ExtensionSecurityValidator.getInstalledPackageFingerprint(context, packageName)`.

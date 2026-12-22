@@ -1,22 +1,20 @@
 ## System Architecture
 
-MihonKit acts as a self-contained host runtime between your Android application and compiled Mihon/Tachiyomi extension APKs:
+MihonKit acts as a headless extension engine between your Android application and compiled Mihon/Tachiyomi extension APKs:
 
 ```
 ┌──────────────────────────────────────────────────────────────────────┐
 │                         Your Android App                             │
-│  (Compose UI, Library DB, Coil ImageLoader, ViewModels)              │
+│  (Your UI: Compose / Views, Library DB, Reader, Trackers, Coil)      │
 └─────────────────────────────────┬────────────────────────────────────┘
                                   │
                                   ▼
 ┌──────────────────────────────────────────────────────────────────────┐
 │                       MihonKit (:mihon-kit)                          │
-│  • MihonKit (Facade, Injekt wiring, Source & Extension registries)   │
+│  • MihonKit (Facade, Injekt wiring, Lifecycle, SourceResult/State)   │
 │  • ExtensionRepoService & ExtensionSecurityValidator                 │
 │  • ExtensionPackageInstaller (Session / Legacy / Shizuku)            │
-│  • ChapterDownloader / DownloadQueueManager / CbzPacker / Automation │
-│  • LocalSource (ID = 0L) & BackupManager (.tachibk Protobuf)         │
-│  • MihonReader / ExtensionFilterBottomSheet / ExtensionPreferences   │
+│  • ChapterDownloader & CbzPacker (Headless Coroutines + OkHttp)      │
 └──────────────┬───────────────────────────────────┬───────────────────┘
                │                                   │
                ▼                                   ▼
@@ -40,20 +38,16 @@ MihonKit acts as a self-contained host runtime between your Android application 
 
 ## Project Structure
 
-In `settings.gradle.kts`, the repository is organized into the following Gradle modules:
-
 ```text
 mihon-kit/
-├── mihon-kit/                  # Main Android library SDK (public API, UI, downloader, backup, repo, installer)
+├── mihon-kit/                  # Headless Android Extension SDK (runtime, repos, installer, downloader)
 ├── source-api/                 # Extension contract interfaces & models (Source, SManga, SChapter, Page, Filter)
 ├── core/
 │   ├── common/                 # Networking (OkHttp, DoH, Cloudflare), QuickJS, preferences, RxJava bridge
-│   ├── archive/                # Archive reading/writing utilities (ZipWriter, ArchiveReader, EpubReader)
+│   ├── archive/                # Archive reading/writing utilities
 │   └── metro/                  # Metro DI support
 ├── i18n/                       # Moko resources / localization strings
-├── icons/                      # Material Symbols, Custom Material Symbols, Simple Icons (not bundled in mihon-kit AAR)
-├── tester-app/                 # Reference Jetpack Compose sample application
-├── gradle/                     # Version catalogs (libs.versions.toml, mihon.versions.toml) & build-logic
+├── gradle/                     # Version catalogs & build-logic
 ├── build.gradle.kts            # Root Gradle configuration & LocalRepo maven-publish setup
 └── settings.gradle.kts         # Module includes & JitPack/Maven repositories
 ```
@@ -84,20 +78,19 @@ The `:source-api` module (published as `com.github.verizonkert:source-api`) defi
 
 ## Extension Loading Lifecycle
 
-1. **Initialization**: `MihonKit.initialize(context)` registers singletons in `Injekt` (`Context`, `Application`, `NetworkHelper`, `OkHttpClient`, `Json`, `JavaScriptEngine`) and registers `LocalSource` (`ID = 0L`).
-2. **Discovery / Parsing**: `PackageManager` reads `<meta-data>` from either an uninstalled APK (`getPackageArchiveInfo`) or an installed package (`getPackageInfo`).
-3. **Classloading**: `createExtensionClassLoader()` creates a `DelegateLastClassLoader` (API 26+) or `DelegateLastPathClassLoader` (API < 26) so the extension's bundled libraries take precedence over host app classes while sharing boot/framework classes.
-4. **Instantiation**: Each semicolon-separated class in `tachiyomi.extension.class` is instantiated via reflection. If it is a `SourceFactory`, `createSources()` expands it into multiple `Source` instances.
-5. **Registration**: Every `Source` is stored in `MihonKit.sourceRegistry` (keyed by `source.id`), and the `LoadedExtension` is stored in `MihonKit.extensionRegistry` (keyed by `packageName`).
+1. **Initialization**: `MihonKit.initialize(context)` registers singletons in `Injekt` (`Context`, `Application`, `NetworkHelper`, `OkHttpClient`, `Json`, `JavaScriptEngine`).
+2. **Discovery & Compatibility**: `PackageManager` reads `<meta-data>` and `ExtensionCompatibility` validates `tachiyomix.extensionLib` (`1.2..1.9`).
+3. **Classloading**: `createExtensionClassLoader()` creates a `DelegateLastClassLoader` (API 26+) or `DelegateLastPathClassLoader` (API < 26).
+4. **Instantiation**: `instantiateSources()` instantiates each `Source` or `SourceFactory` class and classifies any missing dependency or linkage error into `ExtensionLoadFailure`.
+5. **Registration & Unload**: Sources and `ClassLoader` references are tracked in `sourceRegistry`, `extensionRegistry`, and `runtimeRegistry`, and can be cleanly released via `unloadExtension(packageName)` or `unloadAllExtensions()`.
 
 ---
 
 ## Internal Dependencies
 
-`mihon-kit/build.gradle.kts` exposes the following key `api` and `implementation` dependencies:
+`mihon-kit/build.gradle.kts` exposes a lean, UI-free dependency set:
 
 - **Modules**: `projects.sourceApi`, `projects.core.common`
 - **Networking & Parsing**: `okhttp-core`, `okhttp-zstd`, `okhttp-brotli`, `jsoup`
 - **Serialization & Async**: `kotlinx-serialization-json`, `kotlinx-serialization-protobuf`, `kotlinx-coroutines`, `injekt`
-- **AndroidX & UI**: Jetpack Compose BOM (`ui`, `material3`, `material-icons`, `foundation`), `androidx-core`, `androidx-preference`, `androidx-work`, `coil-compose`, `coil-network-okhttp`
-- **System Integration**: `shizuku-api`
+- **Android & System Integration**: `androidx-core`, `shizuku-api`

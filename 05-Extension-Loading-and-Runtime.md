@@ -1,24 +1,22 @@
 ## Installed Extension Discovery
 
-To scan and load all Mihon / Tachiyomi extensions already installed on the user's device, call `MihonKit.loadAllInstalledExtensions(context)`:
+To scan and load all Mihon / Tachiyomi extensions installed on the device:
 
 ```kotlin
+// Returns loaded extensions AND structured per-package failure diagnostics
+val batch: ExtensionBatchLoadResult = MihonKit.loadAllInstalledExtensionsWithDiagnostics(context)
+val loaded: List<LoadedExtension> = batch.loaded
+val failures: List<ExtensionLoadFailure> = batch.failures
+
+// Or simply get the loaded list:
 val extensions: List<LoadedExtension> = MihonKit.loadAllInstalledExtensions(context)
 ```
 
-Under the hood, `MihonKit` queries `PackageManager.getInstalledPackages` (with `GET_META_DATA or GET_CONFIGURATIONS`) and filters packages where either:
-- `pkg.reqFeatures` contains `"tachiyomi.extension"`, or
-- `pkg.applicationInfo?.metaData` contains `"tachiyomi.extension.class"`.
-
-Each matching package is loaded with `runCatching`, so a single broken extension does not abort discovery of other extensions.
-
-> **Manifest Requirement**: On Android 11+ (API 30+), your app must declare `<uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />` or `<queries><intent><action android:name="tachiyomi.extension" /></intent></queries>` in `AndroidManifest.xml`.
+> **Manifest Requirement**: On Android 11+ (API 30+), declare `<uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />` or `<queries><intent><action android:name="tachiyomi.extension" /></intent></queries>` in `AndroidManifest.xml`.
 
 ---
 
 ## Loading Installed Extensions
-
-To load a single installed extension by its Android package name:
 
 ```kotlin
 val extension = MihonKit.loadInstalledExtension(
@@ -27,13 +25,11 @@ val extension = MihonKit.loadInstalledExtension(
 )
 ```
 
-This resolves `appInfo.sourceDir` and `appInfo.nativeLibraryDir`, creates an isolated classloader, instantiates all declared sources, and registers them.
-
 ---
 
 ## Loading Extensions from APK
 
-You can load any `.apk` file directly from app storage without installing it onto Android:
+Load any `.apk` file directly from app storage without installing it onto Android:
 
 ```kotlin
 val apkFile = File(context.filesDir, "extensions/extension.apk")
@@ -44,28 +40,39 @@ val loaded = MihonKit.loadExtensionApk(
 )
 ```
 
-If `expectedSigningFingerprint` is provided, `MihonKit` calls `verifyApkSignature(context, apkFile, expectedSigningFingerprint)` before parsing or loading any code from the APK.
+If `expectedSigningFingerprint` is provided, `MihonKit` verifies the APK signature before loading any code.
 
-`loadExtensionApk` sets `appInfo.sourceDir` and `appInfo.publicSourceDir` to `apkFile.absolutePath` so `PackageManager` and Android resource lookups work seamlessly on uninstalled archives.
+---
+
+## Extension Compatibility Detection
+
+`ExtensionCompatibility` checks `tachiyomix.extensionLib` against the supported range **`1.2..1.9`** (`MIN_LIB_VERSION`..`MAX_LIB_VERSION`). Unsupported versions throw `ExtensionLoadException` with `ExtensionFailureReason.UNSUPPORTED_LIB_VERSION`.
+
+---
+
+## Unloading & Reloading Extensions (Lifecycle & Cleanup)
+
+```kotlin
+// Unload a single extension (removes sources, closes AutoCloseable sources & ClassLoader)
+val removed: Boolean = MihonKit.unloadExtension(packageName)
+
+// Unload all loaded extensions
+MihonKit.unloadAllExtensions()
+
+// Reload from APK or installed package
+val reloaded = MihonKit.reloadExtensionApk(context, apkFile, expectedSigningFingerprint)
+val reloadedInstalled = MihonKit.reloadInstalledExtension(context, packageName)
+```
 
 ---
 
 ## Extension Initialization
 
-Before loading any extension, `MihonKit.initialize(context, customOkHttpClient)` must be called once (typically in `Application.onCreate()`). It configures the `Injekt` singleton container with:
-
-- `Context` and `Application`
-- `NetworkHelper` (with `AndroidPreferenceStore`, `NetworkPreferences`, and Cloudflare DoH `PREF_DOH_CLOUDFLARE` by default if unset)
-- `OkHttpClient` (either `customOkHttpClient` or `networkHelper.client`)
-- `kotlinx.serialization.json.Json` (`ignoreUnknownKeys = true`, `explicitNulls = false`)
-- `JavaScriptEngine` (QuickJS headless runtime)
-- `LocalSource` (`ID = 0L`)
+Call `MihonKit.initialize(context, customOkHttpClient)` once in `Application.onCreate()`. It configures `Injekt` with `Context`, `Application`, `NetworkHelper` (defaulting DoH to `PREF_DOH_CLOUDFLARE` if unset), `OkHttpClient`, `Json`, and `JavaScriptEngine` (QuickJS).
 
 ---
 
 ## Source Registration
-
-Every instantiated `Source` is registered in `MihonKit.sourceRegistry` (`ConcurrentHashMap<Long, Source>`), and every `LoadedExtension` is stored in `MihonKit.extensionRegistry` (`ConcurrentHashMap<String, LoadedExtension>`).
 
 Retrieve registered sources and extensions at any time:
 
@@ -77,27 +84,7 @@ val allExtensions: List<LoadedExtension> = MihonKit.getAllExtensions()
 
 ---
 
-## Runtime Lifecycle
+## Error Handling & Runtime Diagnostics
 
-`createExtensionClassLoader(dexPath, librarySearchPath, parent)` isolates extension dependencies using delegate-last semantics:
-
-- **Android 8.0+ (API 26+)**: Uses `dalvik.system.DelegateLastClassLoader`.
-- **Android 7.1 and below (API < 26)**: Uses `DelegateLastPathClassLoader` (custom `PathClassLoader` subclass).
-
-Lookup order:
-1. Already-loaded classes (`findLoadedClass`)
-2. Boot/System class loader
-3. The extension APK's own DEX (`findClass`)
-4. Host application `parent` class loader
-
-This prevents class conflicts if an extension bundles a different version of OkHttp, Jsoup, or Kotlin stdlib than the host app.
-
----
-
-## Error Handling
-
-| Exception | Cause |
-| :--- | :--- |
-| `IllegalArgumentException` | `apkFile` does not exist, archive cannot be parsed, `packageName` is not installed, or declared class does not implement `Source` / `SourceFactory`. |
-| `IllegalStateException` | Missing `<meta-data>` in `AndroidManifest.xml`, missing `tachiyomi.extension.class`, or `MihonKit` not initialized. |
-| `SecurityException` | `expectedSigningFingerprint` was provided to `loadExtensionApk` and signature verification returned `Mismatch` or `Error`. |
+- **Load failures**: Inspect `ExtensionBatchLoadResult.failures` or `MihonKit.getLoadFailures()` (`clearLoadFailures()`). Each `ExtensionLoadFailure` has `packageName`, `reason: ExtensionFailureReason` (`APK_NOT_FOUND`, `INVALID_ARCHIVE`, `MISSING_METADATA`, `UNSUPPORTED_LIB_VERSION`, `SIGNATURE_MISMATCH`, `SIGNATURE_ERROR`, `MISSING_DEPENDENCY`, `CLASS_INSTANTIATION_FAILED`, `INVALID_SOURCE_CLASS`, `LINKAGE_ERROR`, `UNKNOWN`), `message`, and `cause`.
+- **Execution crash isolation**: Source calls (`getPopularManga`, `searchManga`, `getMangaUpdate`, `getPageList`, `getImageUrl`, `getImageResponse`) catch `LinkageError`s and wrap them into `ExtensionRuntimeException(sourceId, message, cause)`.

@@ -15,53 +15,36 @@ interface ConfigurableSource : Source {
 
 ## Preference Architecture
 
-Each `ConfigurableSource` stores its settings in an isolated Android `SharedPreferences` file named `"source_$id"` (`ConfigurableSource.preferenceKey()`). When `setupPreferenceScreen(screen)` is invoked, the extension populates an AndroidX `PreferenceScreen` with standard `Preference`, `ListPreference`, `EditTextPreference`, `CheckBoxPreference`, and `SwitchPreferenceCompat` items bound to that `SharedPreferences` file.
+Each `ConfigurableSource` stores its settings in an isolated Android `SharedPreferences` file named `"source_$id"` (`ConfigurableSource.preferenceKey()`). Because MihonKit is a headless SDK, it exposes both raw `SharedPreferences` and a type-safe `TypedSourcePreferences` wrapper so your app can build any settings UI on top.
 
 ---
 
-## PreferenceScreen
-
-`ExtensionPreferenceFragment` (subclass of `androidx.preference.PreferenceFragmentCompat`) hosts the extension's `PreferenceScreen` inside a `FragmentContainerView`, creates the `PreferenceScreen` on the main thread using `preferenceManager.createPreferenceScreen(context)`, configures `sharedPreferencesName = configurable.preferenceKey()`, and calls `configurable.setupPreferenceScreen(screen)`.
-
----
-
-## Compose Integration
-
-Render any `ConfigurableSource`'s settings screen directly in Jetpack Compose using `ExtensionPreferencesScreen`:
+## `TypedSourcePreferences`
 
 ```kotlin
-@Composable
-fun ExtensionSettingsRoute(sourceId: Long) {
-    ExtensionPreferencesScreen(sourceId = sourceId)
-}
+val typed: TypedSourcePreferences? = MihonKit.getTypedSourcePreferences(sourceId)
+
+val mirror = typed?.getString("override_base_url", null)
+typed?.putString("override_base_url", "https://mirror.example.com")
+typed?.putBoolean("high_quality", true)
+typed?.putInt("retries", 3)
 ```
 
-> **Note**: `ExtensionPreferencesScreen` requires the hosting `LocalContext.current` to be a `FragmentActivity` (e.g. `AppCompatActivity` or `FragmentActivity`) so it can attach `ExtensionPreferenceFragment` via `supportFragmentManager`. If the source does not implement `ConfigurableSource`, it displays a fallback message.
+Supported typed methods: `getString`/`putString`, `getBoolean`/`putBoolean`, `getInt`/`putInt`, `getLong`/`putLong`, `getFloat`/`putFloat`, `getStringSet`/`putStringSet`, `remove`, `clear`.
 
 ---
 
 ## Reading and Updating Preferences
 
-You can also read or modify a source's preferences programmatically without rendering the UI:
+You can also access the underlying `SharedPreferences` directly:
 
 ```kotlin
 val prefs: SharedPreferences? = MihonKit.getSourcePreferences(sourceId)
-
-// Read a value
-val mirrorUrl = prefs?.getString("override_base_url", null)
-
-// Update a value
-prefs?.edit()
-    ?.putString("override_base_url", "https://mirror.example.com")
-    ?.apply()
+val currentMirror = prefs?.getString("override_base_url", null)
 ```
 
----
-
-## Custom Extension Settings
-
-To check whether a loaded source supports preferences before showing a settings icon in your UI:
+To check whether a loaded source supports preferences:
 
 ```kotlin
-val isConfigurable = MihonKit.getConfigurableSource(sourceId) != null
+val isConfigurable = MihonKit.getSourceCapabilities(sourceId)?.isConfigurable == true
 ```

@@ -1,29 +1,38 @@
 ## Source Architecture
 
-Every scraper in MihonKit implements `eu.kanade.tachiyomi.source.Source` (or its sub-interfaces `CatalogueSource`, `ConfigurableSource`, `UnmeteredSource`, and base classes `HttpSource` / `ParsedHttpSource` / `ResolvableSource`).
+Every scraper in MihonKit implements `eu.kanade.tachiyomi.source.Source` (or `CatalogueSource`, `ConfigurableSource`, `UnmeteredSource`, `HttpSource`, `ParsedHttpSource`, `ResolvableSource`).
 
-`Source` exposes modern Kotlin `suspend` functions (`getPopularManga`, `getLatestUpdates`, `getSearchManga`, `getMangaUpdate`, `getPageList`). `CatalogueSource` bridges legacy RxJava 1.x `Observable` methods (`fetchPopularManga`, `fetchSearchManga`, `fetchLatestUpdates`, `fetchMangaDetails`, `fetchChapterList`, `fetchPageList`) to `suspend` via `awaitSingle()`.
+`MihonKit` exposes both throwing `suspend` methods and safe `SourceResult<T>` (`Success` / `Error`) variants, tracks per-source availability (`SourceState`), and inspects capabilities (`SourceCapabilities`).
 
 ---
 
-## Source Identification
+## Source Identification & Capabilities
 
-Every `Source` has:
-- `id: Long`: Unique source identifier (e.g., `0L` is reserved for `LocalSource`).
-- `name: String`: Display name of the source.
-- `lang: String`: ISO 639-1 two-letter language code (e.g. `"en"`, `"ja"`) or `"all"` / `"other"`.
-- `supportsLatest: Boolean`: Whether `getLatestUpdates` is supported.
+```kotlin
+val caps: SourceCapabilities? = MihonKit.getSourceCapabilities(sourceId)
+// caps.supportsLatest, caps.supportsSearch, caps.supportsFilters,
+// caps.isConfigurable, caps.isHttpSource, caps.isUnmetered, caps.normalizedLang
 
-Look up any loaded source via `MihonKit.getSource(sourceId)`.
+val state: SourceState = MihonKit.getSourceState(sourceId)
+// state.availability: UNKNOWN, AVAILABLE, DEGRADED, UNAVAILABLE
+// state.consecutiveFailures, state.lastSuccessAt, state.lastErrorMessage
+
+val lang: String? = MihonKit.getNormalizedSourceLanguage(sourceId)
+```
 
 ---
 
 ## Popular Manga
 
 ```kotlin
+// Safe SourceResult variant
+when (val result = MihonKit.getPopularMangaResult(sourceId = sourceId, page = 1)) {
+    is SourceResult.Success -> println(result.data.mangas.size)
+    is SourceResult.Error -> println(result.message)
+}
+
+// Or throwing variant:
 val page: MangasPage = MihonKit.getPopularManga(sourceId = sourceId, page = 1)
-// page.mangas: List<SManga>
-// page.hasNextPage: Boolean
 ```
 
 ---
@@ -31,7 +40,7 @@ val page: MangasPage = MihonKit.getPopularManga(sourceId = sourceId, page = 1)
 ## Manga Search
 
 ```kotlin
-val results: MangasPage = MihonKit.searchManga(
+val result: SourceResult<MangasPage> = MihonKit.searchMangaResult(
     sourceId = sourceId,
     page = 1,
     query = "One Piece",
@@ -43,19 +52,16 @@ val results: MangasPage = MihonKit.searchManga(
 
 ## Manga Details & Chapter Listing
 
-`getMangaUpdate` fetches updated `SManga` metadata, the `List<SChapter>`, or both in a single call:
-
 ```kotlin
-val update: SMangaUpdate = MihonKit.getMangaUpdate(
+val result: SourceResult<SMangaUpdate> = MihonKit.getMangaUpdateResult(
     sourceId = sourceId,
     manga = selectedManga,
     chapters = emptyList(),
     fetchDetails = true,
     fetchChapters = true,
+    normalizeMetadata = true,   // optional: trims strings, cleans genres
+    deduplicateChapters = true, // optional: deduplicates by url & sorts
 )
-
-val detailedManga: SManga = update.manga
-val chapters: List<SChapter> = update.chapters
 ```
 
 ---
@@ -63,22 +69,25 @@ val chapters: List<SChapter> = update.chapters
 ## Page Listing
 
 ```kotlin
-val pages: List<Page> = MihonKit.getPageList(sourceId = sourceId, chapter = selectedChapter)
+val pagesResult: SourceResult<List<Page>> = MihonKit.getPageListResult(sourceId, selectedChapter)
 ```
 
 ---
 
 ## Image URL Resolution
 
-Some sources return `Page` objects where `page.imageUrl` is initially `null` and only `page.url` (the reader webpage URL) is populated. `MihonKit.getImageUrl` performs second-stage resolution via `HttpSource.getImageUrl(page)` when needed and caches the resolved URL on `page.imageUrl`:
+`MihonKit.getImageUrl` supports `forceRefresh` (re-resolving expired cached URLs) and `maxRetries`:
 
 ```kotlin
-val imageUrl: String = MihonKit.getImageUrl(sourceId = sourceId, page = page)
-```
+val imageUrl: String = MihonKit.getImageUrl(
+    sourceId = sourceId,
+    page = page,
+    forceRefresh = false,
+    maxRetries = 2,
+)
+// Or safe variant: MihonKit.getImageUrlResult(sourceId, page, forceRefresh, maxRetries)
 
-To execute the source's custom `HttpSource.getImage(page, existingSize)` (which respects custom cookies, headers, progress listeners, and HTTP 206 Range requests):
-
-```kotlin
+// Execute source's custom HttpSource.getImage(page, existingSize):
 val response: okhttp3.Response = MihonKit.getImageResponse(sourceId, page, existingSize = 0L)
 ```
 
@@ -86,7 +95,7 @@ val response: okhttp3.Response = MihonKit.getImageResponse(sourceId, page, exist
 
 ## Source Headers
 
-Many sources require anti-leech headers (`Referer`, custom `User-Agent`, etc.) when loading covers or chapter pages in Coil or Glide:
+Pass `MihonKit.getSourceHeaders(sourceId)` to your image loader (Coil, Glide, etc.) to avoid HTTP 403 anti-leech errors:
 
 ```kotlin
 val headers: okhttp3.Headers? = MihonKit.getSourceHeaders(sourceId)
@@ -96,11 +105,8 @@ val headers: okhttp3.Headers? = MihonKit.getSourceHeaders(sourceId)
 
 ## Source Preferences
 
-If a source implements `ConfigurableSource`, retrieve its scoped `SharedPreferences`:
-
 ```kotlin
-val configurable: ConfigurableSource? = MihonKit.getConfigurableSource(sourceId)
 val prefs: SharedPreferences? = MihonKit.getSourcePreferences(sourceId)
+val typed: TypedSourcePreferences? = MihonKit.getTypedSourcePreferences(sourceId)
+val mirror = typed?.getString("override_base_url")
 ```
-
-Preferences are stored under the key `"source_$id"` (`ConfigurableSource.preferenceKey()`).
