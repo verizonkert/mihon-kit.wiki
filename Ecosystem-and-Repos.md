@@ -92,14 +92,47 @@ val loaded = MihonKit.loadExtensionApk(
 
 ---
 
-## Mihon-Supported Apps
+## Apps Supporting Mihon / Tachiyomi Extensions
 
-Applications in the Android ecosystem that use Mihon / Tachiyomi-compatible extensions and `.tachibk` backups:
+> **Note:** The applications below support **Mihon / Tachiyomi-compatible extensions** in the wider ecosystem. They are listed for ecosystem compatibility reference and do **not** necessarily use `mihon-kit`.
 
-- [Mihon](https://github.com/mihonapp/mihon) (`mihonapp/mihon`)
-- [Komikku](https://github.com/komikku-app/komikku) (`komikku-app/komikku`)
-- [TachiyomiSY](https://github.com/jobobby04/TachiyomiSY) (`jobobby04/TachiyomiSY`)
-- [TachiyomiJ2K](https://github.com/Jays2Kings/tachiyomiJ2K) (`Jays2Kings/tachiyomiJ2K`)
-- [Yokai](https://github.com/null2264/yokai) (`null2264/yokai`)
-- [Aniyomi](https://github.com/aniyomiorg/aniyomi) (`aniyomiorg/aniyomi`)
-- [Neko](https://github.com/neko-reader/Neko) (`neko-reader/Neko`)
+| App | Content | Platforms | Notes |
+| :--- | :--- | :--- | :--- |
+| **Mihon** | Manga | Android | Official successor to Tachiyomi ([mihonapp/mihon](https://github.com/mihonapp/mihon)) |
+| **Animetail** | Anime, Manga | Android | Anime & manga player/reader based on Mihon / Aniyomi |
+| **Aniyomi** | Manga, Anime | Android | Free and open-source Android manga reader and anime player |
+| **AnymeX** | Anime, Manga, Light Novel | Android, Apple, Windows+ | Open-source multi-service tracker & reader (AL, MAL, SIMKL) |
+| **Ascent Browser** | Manga | Android | Android browser with dedicated manga reader, library, and in-page translation |
+| **Atahon** | Manga | Android | Modern offline-first Android manga reader with Tachiyomi-compatible extensions |
+| **DeepSync** | Anime, Manga, Light Novel | Android, Windows, Linux | Multi-platform manga, light-novel reader and anime player |
+| **DropSauce** | Manga, Light Novel | Android | Jetpack Compose & M3 Expressive manga and novel reader |
+| **Editotsu** | Anime, Manga | Android | Dantotsu-based app with AniList and MyAnimeList tracking |
+| **Foxlations** | Manga, Light Novel | iOS, Android, Windows | Manga, manhwa, light-novel, and video reader |
+| **Futon** | Manga | Android | Kotatsu fork continuing development with Mihon extension compatibility |
+| **Kaisoku** | Manga | Android | Kotatsu fork with built-in sources and Mihon/Tachiyomi-compatible extensions |
+| **Kiroku** | Anime, Manga | Android | Fork of ReDantotsu for anime and manga |
+| **Kitsu-X** | Anime, Manga | Android | Open-source anime and manga platform based on Aniyomi |
+| **Komikku** | Manga | Android | Free and open-source manga reader for Android ([komikku-app/komikku](https://github.com/komikku-app/komikku)) |
+| **Kototoro** | Manga, Anime, Light Novel | Android, Windows, Apple | Brings manga, novels, and video into one reader |
+| **Kumo** | Manga | Android | Fork of Mihon with custom changes and patches from other forks |
+| **Kybio** | Manga | Windows, Android | Open-source manga reader for Android and Windows, built on Mihon |
+| **Moku** | Manga, Light Novel, Anime | Windows, Linux, macOS | Cross-platform desktop app for manga, light novels, and anime |
+| **Neiro** | Manga | Android | Mihon fork with music and other tweaks |
+| **Neko** | Manga | Android | Specialized MangaDex / Tachiyomi-based reader ([neko-reader/Neko](https://github.com/neko-reader/Neko)) |
+| **Nekoyomi** | Anime, Manga, Light Novel | Android | Anime, novel, and manga reader for Android |
+| **Nyora** | Manga | Android, Apple, Windows+ | Multiplatform manga reader with AI page translation and offline downloads |
+| **OtakuWorld** | Anime, Manga | Android | Anime Watcher, Manga Reader, and Novel Reader |
+| **Reikai** | Manga, Light Novel | Android | Open-source Android reader built on Mihon for manga and light novels |
+| **Rokku** | Manga | Android | Open-source Android app for browsing, organizing, and tracking manga |
+| **ShinKu** | Manga | Android | Enhanced fork of TachiyomiSY / Mihon |
+| **StreamLah** | Multi, Anime, Manga, Light Novel | macOS, Windows, Linux+ | Open-source media player and reader |
+| **Suwayomi** | Manga | Windows, macOS, Linux | Rewrite of Tachiyomi for Desktop |
+| **Tachiyomi AT** | Manga | Android | Mihon/Tachiyomi fork with automatic manga translation features |
+| **Tachiyomi AZ** | Manga | Android | Open-source manga and doujinshi reader for Android |
+| **Tachiyomi J2K** | Manga | Android | Feature-rich Tachiyomi fork ([Jays2Kings/tachiyomiJ2K](https://github.com/Jays2Kings/tachiyomiJ2K)) |
+| **Tachiyomi SY** | Manga | Android | Feature-packed Mihon fork ([jobobby04/TachiyomiSY](https://github.com/jobobby04/TachiyomiSY)) |
+| **Tadami** | Manga, Anime, Light Novel | Android | Modern fork of Aniyomi featuring the Aurora theme |
+| **Taison** | Manga | Android | Legacy open-source Android manga reader forked from Mihon |
+| **Tsuki** | Manga, Light Novel | Android | Android Manga and Light Novel reader with auto parser detection |
+| **Tsumiru** | Manga | Android, macOS, Linux+ | Manga and webtoon reader for Suwayomi server |
+| **Yokai** | Manga | Android | Maintained Tachiyomi J2K / Mihon-compatible fork ([null2264/yokai](https://github.com/null2264/yokai)) |
