@@ -94,7 +94,7 @@ val loaded = MihonKit.loadExtensionApk(
 
 ## Apps Supporting Mihon / Tachiyomi Extensions
 
-> **Note:** The applications below support **Mihon / Tachiyomi-compatible extensions** in the wider ecosystem. They are listed for ecosystem compatibility reference and do **not** necessarily use `mihon-kit`.
+> **Note:** The applications below support **Mihon / Tachiyomi-compatible extensions** in the wider ecosystem. They are listed for ecosystem compatibility reference and do **not** necessarily use `mihon-kit`. Ecosystem directory & compatibility data credited to [Miyomi](https://miyomi.app/) ([miyomi.app/software/mihon](https://miyomi.app/software/mihon)).
 
 | App | Content | Platforms | Notes |
 | :--- | :--- | :--- | :--- |
