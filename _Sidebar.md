@@ -35,3 +35,37 @@
 - [Backup & Restore Examples](15-Backup-and-Restore#exporting-backups)
 - [API Reference](19-References#api-reference)
 - [Troubleshooting](16-Development-and-Testing#troubleshooting-development-issues)
+
+**API REFERENCE**
+- [MihonKit](19-References#mihonkit-mihonkitmihonkit)
+- [ExtensionRepoService](06-Extension-Repository-System#repository-architecture)
+- [ExtensionSecurityValidator](06-Extension-Repository-System#apk-signature-verification)
+- [ExtensionPackageInstaller](13-Package-Installation#android-packageinstaller)
+- [ChapterDownloader](11-Download-System#chapterdownloader)
+- [DownloadQueueManager](11-Download-System#background-downloads--workmanager-integration)
+- [LocalSource](14-Local-Manga#localsource)
+- [BackupManager](15-Backup-and-Restore#backup-architecture)
+- [Source API](07-Source-API#source-architecture)
+- [Data Models Reference](19-References#data-models--enums)
+- [Download Status Reference](11-Download-System#download-progress--downloadstatus)
+- [Extension Metadata Reference](04-Extension-System#extension-metadata)
+- [Repository Format Reference](06-Extension-Repository-System#repository-index-formats)
+- [Error Reference](05-Extension-Loading-and-Runtime#error-handling)
+
+**EXAMPLES**
+- [Quick Start](18-Integration-Guide#complete-sample-implementation)
+- [Installation](03-Installation-and-Setup#dependency-installation)
+- [Browse & Search](08-Browsing-and-Filtering#search-implementation)
+- [Details & Reader](10-Reader-System#reader-architecture)
+- [Chapter Downloads](11-Download-System#chapterdownloader)
+- [Custom OkHttp & Cloudflare](18-Integration-Guide#custom-okhttpclient)
+- [Extension Preferences](12-Extension-Preferences#compose-integration)
+- [Backup & Restore](15-Backup-and-Restore#exporting-backups)
+
+**ADDITIONAL RESOURCES**
+- [Mihon Ecosystem & Repositories](19-References#mihon-ecosystem--repositories)
+- [Supported Extensions](01-Introduction#supported-extensions)
+- [Repository JSON Examples](06-Extension-Repository-System#repository-index-formats)
+- [Security & Permissions](17-Security-and-Limitations#permissions)
+- [Troubleshooting](16-Development-and-Testing#troubleshooting-development-issues)
+- [FAQ](19-References#faq)

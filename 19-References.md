@@ -103,3 +103,32 @@ Key libraries configured in `gradle/libs.versions.toml` and `mihon-kit/build.gra
 
 - **License**: GNU General Public License v3.0 (`GPL-3.0`) — see `LICENSE`.
 - **Notices**: Includes software developed by Javier Tomás (Tachiyomi), the Mihon Open Source Project, and Weblate community translators (`NOTICE`).
+
+---
+
+## Mihon Ecosystem & Repositories
+
+MihonKit is compatible with standard Mihon / Tachiyomi extension repositories that publish `repo.json` (or `meta/repo.json`) and `index.min.json` (or `index.json`), such as:
+
+```text
+https://raw.githubusercontent.com/keiyoushi/extensions/repo
+```
+
+Add repositories with `MihonKit.getExtensionRepoService(context).addRepo(url)` and always verify downloaded APKs against `repo.signingKeyFingerprint`.
+
+---
+
+## FAQ
+
+**Do I need to install extension APKs onto Android to use them?**
+No. `MihonKit.loadExtensionApk(context, apkFile)` loads extension DEX bytecode and resources directly in memory via `DelegateLastClassLoader` / `PathClassLoader` without system installation.
+
+**Do I need a GitHub token to add `mihon-kit` in Gradle?**
+No. Both the GitHub raw Maven repository (`https://raw.githubusercontent.com/verizonkert/mihon-kit/mvn-repo`) and JitPack are zero-token.
+
+**Why do cover or chapter images fail with HTTP 403 in Coil?**
+Many sources require `Referer` or custom `User-Agent` headers. Use `MihonReader` (which injects `MihonKit.getSourceHeaders(sourceId)` automatically) or attach them to Coil's `NetworkHeaders`.
+
+**Why does `ExtensionPreferencesScreen` require a `FragmentActivity`?**
+It hosts AndroidX `PreferenceFragmentCompat` inside a `FragmentContainerView` using `FragmentActivity.supportFragmentManager`.
+
