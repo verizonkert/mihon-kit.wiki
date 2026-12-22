@@ -63,7 +63,7 @@
 - [Backup & Restore](15-Backup-and-Restore#exporting-backups)
 
 **ADDITIONAL RESOURCES**
-- [Mihon Ecosystem & Repositories](19-References#mihon-ecosystem--repositories)
+- [Mihon Ecosystem & Repositories](Ecosystem-and-Repos)
 - [Supported Extensions](01-Introduction#supported-extensions)
 - [Repository JSON Examples](06-Extension-Repository-System#repository-index-formats)
 - [Security & Permissions](17-Security-and-Limitations#permissions)
